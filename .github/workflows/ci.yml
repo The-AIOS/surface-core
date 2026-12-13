@@ -1,0 +1,39 @@
+name: CI
+
+# Every pull request and every push to main: the package's own suite, the framework's cases files
+# checked against their locked commit, and the tarball a version tag would publish. On the three
+# systems the AIOS App and Glass run on, because some rules (paths, named forks) differ by system.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test · cases · pack (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # The cases files are generated copies of the framework's: fetched again at the locked commit,
+      # any difference fails. Nobody edits one by hand.
+      - run: npm run cases:check
+      # Exactly the declared files, and every module loads from the tarball the way a surface imports it.
+      - run: npm run pack:check

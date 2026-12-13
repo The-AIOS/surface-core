@@ -1,0 +1,95 @@
+name: Publish @the-aios/surface-core
+
+# The package goes to the public npm registry when a `core-v<version>` tag is pushed, after the owner
+# approves the run in the `release` environment. The AIOS App and Glass each depend on an exact
+# version, so a release of the package is one tag and one approval, and each surface moves to it in
+# its own pull request. Started by hand, it can only rehearse (a dry run): only a core-v tag publishes.
+
+on:
+  push:
+    tags: ['core-v*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build, test and pack, and publish nothing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  id-token: write   # npm trusted publishing (OIDC): no stored token, and provenance
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build · test · pack · publish
+    # A fork that pushes a core-v tag must not try to publish under this name.
+    if: github.repository == 'The-AIOS/surface-core'
+    environment: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      # Trusted publishing needs npm 11.5.1 or later and Node 22.14 or later. Node 24 ships both.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false   # never a cache in a release build
+
+      - run: npm ci
+
+      - name: The tag must name the version being published
+        if: startsWith(github.ref, 'refs/tags/core-v')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if [ "$TAG" != "core-v$VERSION" ]; then
+            echo "::error::Tag $TAG does not match package.json ($VERSION). The tag for this version is core-v$VERSION."
+            exit 1
+          fi
+
+      # The same gates a pull request runs, on the commit that is about to be published.
+      - run: npm run cases:check
+      - run: npm test
+      - run: npm run pack:check
+
+      # Re-running for a tag must not fail on a version that is already there. Only a clean "no such
+      # version" answer (E404) counts as new: any other failure of the lookup stops the job.
+      - name: Is this version already on npm?
+        id: exists
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          ERR="$(mktemp)"
+          if OUT="$(npm view "@the-aios/surface-core@$VERSION" version 2>"$ERR")"; then
+            if [ "$OUT" = "$VERSION" ]; then
+              echo "@the-aios/surface-core@$VERSION is already published; nothing to do."
+              echo "published=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "@the-aios/surface-core@$VERSION is not on npm yet."
+              echo "published=false" >> "$GITHUB_OUTPUT"
+            fi
+          elif grep -q 'E404' "$ERR"; then
+            echo "@the-aios/surface-core@$VERSION is not on npm yet."
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Could not ask npm whether $VERSION exists:"
+            cat "$ERR"
+            exit 1
+          fi
+
+      - name: Dry run (publish nothing)
+        if: github.event_name == 'workflow_dispatch' && (inputs.dry_run || !startsWith(github.ref, 'refs/tags/core-v'))
+        run: npm publish --access public --dry-run
+
+      # Trusted publishing only: no token is read anywhere in this workflow.
+      - name: Publish
+        if: steps.exists.outputs.published == 'false' && startsWith(github.ref, 'refs/tags/core-v') && (github.event_name == 'push' || !inputs.dry_run)
+        run: npm publish --access public
