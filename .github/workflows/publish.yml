@@ -3,17 +3,13 @@ name: Publish @the-aios/surface-core
 # The package goes to the public npm registry when a `core-v<version>` tag is pushed, after the owner
 # approves the run in the `release` environment. The AIOS App and Glass each depend on an exact
 # version, so a release of the package is one tag and one approval, and each surface moves to it in
-# its own pull request. Started by hand, it can only rehearse (a dry run): only a core-v tag publishes.
+# its own pull request. Started by hand, it is always a dry run, on any ref: only pushing a core-v tag
+# publishes.
 
 on:
   push:
     tags: ['core-v*']
-  workflow_dispatch:
-    inputs:
-      dry_run:
-        description: 'Dry run: build, test and pack, and publish nothing'
-        type: boolean
-        default: true
+  workflow_dispatch:   # always a dry run: build, test and pack, and publish nothing
 
 permissions:
   contents: read
@@ -86,10 +82,10 @@ jobs:
           fi
 
       - name: Dry run (publish nothing)
-        if: github.event_name == 'workflow_dispatch' && (inputs.dry_run || !startsWith(github.ref, 'refs/tags/core-v'))
+        if: github.event_name == 'workflow_dispatch'
         run: npm publish --access public --dry-run
 
       # Trusted publishing only: no token is read anywhere in this workflow.
       - name: Publish
-        if: steps.exists.outputs.published == 'false' && startsWith(github.ref, 'refs/tags/core-v') && (github.event_name == 'push' || !inputs.dry_run)
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/core-v') && steps.exists.outputs.published == 'false'
         run: npm publish --access public
