@@ -8,7 +8,7 @@ What changes for a surface that moves to a version. Each one depends on an exact
 
 - `promptBox`: reads what a session's input box holds from the terminal's screen (`readPromptBox`), and says whether that is the surface's own message, typed and not yet sent (`boxHoldsMessage`).
 - `sendGuards`: `mustWaitForBox` and the type `PromptBox`. A message waits while the box holds text that was not sent, however old that text is.
-- `limitRotate`: the rule for a session that stops on Claude Code's usage limit. It recognises the limit in the session's own record, and decides whether to switch accounts and which sessions to open again.
+- `limitRotate`: the rule for a session that stops on Claude Code's usage limit. It recognises the limit in the session's own record, and decides whether to switch accounts and which stopped sessions to tell to continue.
 - `midTurn`: `midTurnMessage` recognises a message that a session took in the middle of a turn.
 - `sendQueue`: `countCommandRuns`.
 
@@ -21,7 +21,7 @@ What changes for a surface that moves to a version. Each one depends on an exact
 
 **Removed**
 
-- `contract4`: `RUNGS`, `ADVISOR_BY_RUNG` and `advisorModelFor`, and the fields `advisor` and `advisorRung` of its answer.
+- `contract4`: `RUNGS`, `ADVISOR_BY_RUNG` and `advisorModelFor`, and the fields `advisor` and `advisorRung` of its answer. `contract4LaunchArgs` no longer takes `advisorModel`.
 - `sendGuards`: `COMPOSE_STALE_STASH_MS`, `STASH_MIN_VERSION`, `hasPromptStash` and `composeStaleMs`. A draft is no longer moved out of the way.
 
 ## 0.1.0
