@@ -97,7 +97,11 @@ jobs:
           cp "$RUNNER_TEMP/in/package.tgz" "$RUNNER_TEMP/publish/package.tgz"
           cd "$RUNNER_TEMP/publish"
           echo "$SHA256  package.tgz" | sha256sum --check --strict
-          tar -xOf package.tgz package/package.json > "$RUNNER_TEMP/manifest.json"
+          # npm drops the first folder name of every entry and skips links: read the manifest the way npm will.
+          if tar -tvzf package.tgz | grep -qv '^-'; then echo "::error::The tarball holds something other than plain files."; exit 1; fi
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar -xzf package.tgz --strip-components=1 -C "$RUNNER_TEMP/unpacked"
+          cp "$RUNNER_TEMP/unpacked/package.json" "$RUNNER_TEMP/manifest.json"
           NAME="$(jq -r .name "$RUNNER_TEMP/manifest.json")"
           VERSION="$(jq -r .version "$RUNNER_TEMP/manifest.json")"
           [ "$NAME" = "@the-aios/surface-core" ] || { echo "::error::The tarball is $NAME, not @the-aios/surface-core."; exit 1; }
@@ -145,10 +149,10 @@ jobs:
       - name: Dry run (publish nothing)
         if: github.event_name == 'workflow_dispatch' && steps.exists.outputs.published == 'false'   # npm refuses even a dry run of a published version
         working-directory: ${{ runner.temp }}/publish
-        run: npm publish ./package.tgz --access public --ignore-scripts --dry-run
+        run: npm publish ./package.tgz --access public --ignore-scripts --registry https://registry.npmjs.org/ --dry-run
 
       # Trusted publishing only: no token is read anywhere in this workflow.
       - name: Publish
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/core-v') && steps.exists.outputs.published == 'false'
         working-directory: ${{ runner.temp }}/publish
-        run: npm publish ./package.tgz --access public --ignore-scripts
+        run: npm publish ./package.tgz --access public --ignore-scripts --registry https://registry.npmjs.org/
