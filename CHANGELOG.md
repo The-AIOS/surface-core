@@ -2,6 +2,17 @@
 
 What changes for a surface that moves to a version. Each one depends on an exact version, so nothing changes until it does.
 
+## 0.1.2
+
+Nothing is removed, and nothing that was there works differently.
+
+**New**
+
+- `agentTasks`: the daily note's "Agents can handle" section. `parseAgentSection` lists the open tasks with the agent or the command each one names, and `stampAgentLine` marks a line that an agent has taken. `doneIdentities` and `taskIdentity` are the parts it uses to see that a task is done elsewhere in the note.
+- `limitRotate`: `afterAppended` says where a session stands after what it appended: stopped on the usage limit, moved on, or no change. `/login`, `/usage`, a command's output and Esc leave a session stopped.
+- `limitRotate`: `seeAccount` says which account a stop belongs to when the account changes between two looks.
+- The framework's cases for that section, in `cases/agents-can-handle.cases.json`.
+
 ## 0.1.1
 
 **New**
